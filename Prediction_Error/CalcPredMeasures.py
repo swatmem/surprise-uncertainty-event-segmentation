@@ -8,8 +8,7 @@ import math
 import pickle
 import os
 import matplotlib.pyplot as plt
-from IPython.display import display
-from scipy.stats import entropy
+from scipy.stats import entropy # type: ignore
 
 
 def CrossEntropy(pv : np.ndarray, sort: bool = True) -> np.ndarray:
