@@ -1,8 +1,8 @@
 name: gpredict
 channels:
-  - defaults
   - conda-forge
   - pytorch
+  - defaults
 dependencies:
   - python=3.10
   - numpy
@@ -18,13 +18,8 @@ dependencies:
   - tqdm
   - ipython
   - jupyter
-  - transformers
-  - wave
-  - gzip
-  - pickle-mixin
+  - transformers>=4.0.0
   - pip
   - pip:
-      - transformers>=4.0.0
       - hypertools
-      - statsmodels
-      - matplotlib-patches
+      - brainiak
