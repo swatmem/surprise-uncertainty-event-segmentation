@@ -1,0 +1,89 @@
+.DS_Store
+Experiment/**/data/
+Experiment/**/audio/
+Prediction/results/
+tempCodeRunnerFile.*
+**/__pycache__/
+Prediction/__pycache__/init.cpython-39.pyc
+**/*lastrun*
+Experiment/In_person/audio/*
+Experiment/In_person/audio/Practice/*
+Experiment/Online/**/resources
+**/._/*
+**/.*lastrun.*
+
+# Ignore system and IDE files
+.DS_Store
+.idea/
+.vscode/
+
+# Ignore compiled binaries and build artifacts
+*.exe
+*.dll
+*.so
+*.dylib
+*.jar
+*.war
+*.ear
+*.class
+target/
+bin/
+out/
+build/
+
+# Ignore logs and temporary files
+*.log
+*.log.*
+*.tmp
+
+# Ignore dependency directories
+node_modules/
+vendor/
+
+# Ignore user-specific files
+*.suo
+*.user
+*.sln.docstates
+
+# Ignore configuration files
+*.config
+.env
+
+# Ignore package-lock.json for npm/yarn
+package-lock.json
+yarn.lock
+
+# Ignore Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# Ignore Python virtual environment
+venv/
+__pycache__/
+
+# Ignore macOS resource forks and .DS_Store files
+._*
+.Spotlight-V100
+.Trashes
+
+# Ignore editor/IDE backup and temporary files
+*~
+*.swp
+*.swo
+*.tmp
+*.bak
+
+
+ButtonPress/*/tmp
+ButtonPress/*/audio/*
+
+backup
+_tmp
+data
+Classification/binary_data/binary_database.pickle
+ButtonPress/.data_cache
+~$*
+~*
+Prediction/Embeddings/trajectory
+Semantics/recall_embeddings
+
+nohup.out

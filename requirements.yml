@@ -1,0 +1,30 @@
+name: gpredict
+channels:
+  - defaults
+  - conda-forge
+  - pytorch
+dependencies:
+  - python=3.10
+  - numpy
+  - pandas
+  - scipy
+  - pytorch
+  - torchvision
+  - torchaudio
+  - scikit-learn
+  - statsmodels
+  - matplotlib
+  - seaborn
+  - tqdm
+  - ipython
+  - jupyter
+  - transformers
+  - wave
+  - gzip
+  - pickle-mixin
+  - pip
+  - pip:
+      - transformers>=4.0.0
+      - hypertools
+      - statsmodels
+      - matplotlib-patches
