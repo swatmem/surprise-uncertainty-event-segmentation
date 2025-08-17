@@ -18,7 +18,7 @@ def BP_by_block(
     show: bool = True,
     fmt: str = "pdf",
     fig_num: int = 0,
-) -> None:
+) -> pd.DataFrame:
     """
     Generate a scatter plot describing the counts of button-press's for each block in one experiment.
     X-axis is the label of blocks and Y-axis is the counts of button-press of each participant.

@@ -27,7 +27,7 @@ def plot_by_time(
         fmt (str, optional): The format of the saved PNG plots. Defaults to 'png'.
         show (bool, optional): Whether to display the plots. Defaults to False.
     """
-    get_name = get_name_func(index_path)  # type: ignore
+    get_name = get_name_func(OFFLINE_EXP_INDEX_PATH)
     
     # Get the "Pastel1" palette from Seaborn
     palette = sns.color_palette("Paired")
@@ -105,7 +105,6 @@ def BP_by_time(
     data_path: str,
     save_path: str,
     order_path: str,
-    index_path: str,
     show: bool = False,
     fmt: str = "png",
     fig_num: int = 0,
@@ -156,7 +155,6 @@ def BP_by_time(
 
 if __name__ == "__main__":
     exp = "offline"
-    index_path = OFFLINE_EXP_INDEX_PATH
     order_path = OFFLINE_EXP_ORDER_PATH
 
     if exp == "offline":
@@ -174,7 +172,6 @@ if __name__ == "__main__":
             data_path,
             save_path,
             order_path,
-            index_path,
             show=False,
             exp=exp,
         )

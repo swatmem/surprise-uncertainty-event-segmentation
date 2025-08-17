@@ -1,13 +1,13 @@
 import os, sys
 
 #from BP_by_block import BP_by_block
-from BP_by_story import BP_by_story
-from BP_by_time import BP_by_time
-from Story_x_Block import BP_prop_table, plot_heatmap
-from BP_by_block_normalized import BP_by_block
 
 sys.path.append('.')
 from Constants import *
+from ButtonPress.graphing.BP_by_story import BP_by_story
+from ButtonPress.graphing.BP_by_time import BP_by_time
+from ButtonPress.graphing.Story_x_Block import BP_prop_table, plot_heatmap
+from ButtonPress.graphing.BP_by_block_normalized import BP_by_block
 
 def run_graphing():
     """
@@ -35,7 +35,6 @@ def run_graphing():
         data_path,
         os.path.join(save_path, "BP_T"),
         order_path,
-        index_path,
         fmt=fmt,
     )
     BP_by_story(

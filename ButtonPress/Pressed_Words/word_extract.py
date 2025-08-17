@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 import pickle
 
-sys.path.append('ButtonPress/BP_Word_align')
+sys.path.append('.')
 
 def extract_most_pressed_words(story_name: str, bpp_path: str, timestamp_path: str, save_path: str | None = None, range: int = 0) -> list[list[str]]:
     """
