@@ -13,16 +13,15 @@ ALL_STORIES = [
 ]
 
 # Data
-SEG_DATA_PATH = "/Users/jared/Desktop/EzzyatLab/GPredicT/segmentation_data"
+SEG_DATA_PATH = "?"; print("Please set SEG_DATA_PATH to the directory containing segmentation data.")
 ONLINE_SEG_DATA_PATH = os.path.join(SEG_DATA_PATH, "online", "data")
 OFFLINE_SEG_DATA_PATH = os.path.join(SEG_DATA_PATH, "in_person", "data")
-ONLINE_FR_DATA_PATH = "/Users/jared/Desktop/EzzyatLab/GPredicT/FreeRecall_Results"
+ONLINE_FR_DATA_PATH = "?"; print("Please set ONLINE_FR_DATA_PATH to the directory containing online free recall data.")
 
 # Button Press
 ALIGNER_PATH = "ButtonPress/output"
 TRANSCRIPT_PATH = "ButtonPress/Transcripts"
 TIMESTAMP_PATH = "ButtonPress/BP_Word_align/save"
-AUDIO_PATH = "Experiment/In_person/audio"
 OFFLINE_BPP_PATH = "ButtonPress/plots/ButtonPressProportion"
 ONLINE_BPP_PATH = "ButtonPress/plots/Online/ButtonPressProportion"
 PLOT_PATH = "ButtonPress/plots"
@@ -41,7 +40,8 @@ ONLINE_BRPE_RESULTS_PATH = os.path.join(ONLINE_PLOT_PATH, "BRPE_result/gpt2-xl")
 ONLINE_SUB_BRPE_RESULTS_PATH = os.path.join(ONLINE_BRPE_RESULTS_PATH, "sub-result")
 
 # In-Person Segmentation Experiment
-OFFLINE_EXP_RANDOM_SEED_PATH = "Experiment/In_person/random_seed"
+OFFLINE_EXP_RANDOM_SEED_PATH = "Experiment/In_person_segmentation/random_seed"
+AUDIO_PATH = os.path.join(SEG_DATA_PATH, "audio")
 OFFLINE_EXP_ORDER_PATH = os.path.join(OFFLINE_EXP_RANDOM_SEED_PATH, "5story_4stimulus_combinations.csv")
 OFFLINE_EXP_INDEX_PATH = os.path.join(OFFLINE_EXP_RANDOM_SEED_PATH, "5story_4stimulus_index.csv")
 OFFLINE_EXP_EXCLUDE = [3]
@@ -49,7 +49,7 @@ OFFLINE_SUB_START = 1
 OFFLINE_SUB_END = 40
 
 # Online Segmentation Experiment
-ONLINE_EXP_RANDOM_SEED_PATH = "Experiment/Online/SuppFiles"
+ONLINE_EXP_RANDOM_SEED_PATH = "Experiment/Online_segmentation/SuppFiles"
 ONLINE_EXP_ORDER_PATH = os.path.join(ONLINE_EXP_RANDOM_SEED_PATH, "online_order.csv")
 ONLINE_EXP_INDEX_PATH = os.path.join(ONLINE_EXP_RANDOM_SEED_PATH, "5story_4stimulus_index.csv")
 ONLINE_NUM_SUB = 200
