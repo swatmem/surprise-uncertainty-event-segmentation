@@ -1,5 +1,8 @@
+import os, sys
 import argparse
-from gpuenv import env_dev
+
+sys.path.append('.')
+from Prediction.gpuenv import env_dev
 
 # rsync server/init.py yyao01@cottontail2.wesleyan.edu:/zfshomes/yyao01/ezzlab/GPT2/Prediction/init.py
 

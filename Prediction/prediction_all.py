@@ -1,10 +1,12 @@
+import os, sys
 from transformers import GPT2LMHeadModel, GPT2Tokenizer
 import torch 
-import math
 from tqdm import tqdm
 import numpy as np
-from Prediction.setup import args
 import time
+
+sys.path.append('.')
+from Prediction.setup import args
 
 def write_all(voc: str, words: list):
     """

@@ -1,6 +1,8 @@
 # preprocess training datasets
+import os, sys
+
+sys.path.append('.')
 from Prediction.setup import args
-import os
 
 # rsync server/preprocess.py yyao01@cottontail2.wesleyan.edu:/zfshomes/yyao01/ezzlab/GPT2/Prediction/preprocess.py
 
