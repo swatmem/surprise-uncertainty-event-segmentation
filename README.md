@@ -19,31 +19,6 @@ conda activate gpredict
 
 ```
 
----
-
-<!-- TOC -->
-
-- [GPredicT](#gpredict)
-  - [Environment Setup](#environment-setup)
-    - [Using Conda](#using-conda)
-  - [Constants](#constants)
-  - [ButtonPress](#buttonpress)
-  - [Experiment](#experiment)
-    - [Event Segmentation Experiment](#event-segmentation-experiment)
-      - [In-person](#in-person)
-      - [In-person 2.0](#in-person-20)
-      - [Online](#online)
-    - [Free Recall Experiment](#free-recall-experiment)
-  - [Prediction](#prediction)
-  - [Prediction Error](#prediction-error)
-  - [Regression](#regression)
-  - [Semantics](#semantics)
-  - [About](#about)
-    - [Authors](#authors)
-  - [References](#references)
-
-<!-- TOC -->
-
 ## Constants
 
 A centralized configuration file (`Constants.py`) that contains all project-wide constants, including:
@@ -178,8 +153,8 @@ The project is developed in Computational Memory Lab at Wesleyan University.
 
 ### Authors
 
-- Jared (Yuxing) Yao
-- Tina (Tian) Han
+- Yuxing Jared Yao
+- Tina Tian Han
 - Youssef Ezzyat, PhD
 
 ## References
