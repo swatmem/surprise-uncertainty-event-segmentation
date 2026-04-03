@@ -10,10 +10,27 @@ import statsmodels.api as sm # type: ignore
 from scipy import stats # type: ignore
 
 sys.path.append('.')
-from Regression.cross_validation import _prep_pred_errors
 from Semantics.topic_model.model_optimization import get_word_tokens_for_sentence
 from Semantics.topic_model.subject_event_recall import calc_mean_recall_perf
 from Constants import ALL_STORIES, PEMs, TOPIC_MODEL_PATH, PRED_ERR_RESULTS_PATH, MODEL_SIZE, MODEL_SORT
+
+def _prep_pred_errors(pred_errors, pred_index: int, drift: float = 0.03, pred_comb: list[int] | None = None, roll: int = 0) -> np.ndarray:
+    if drift:
+        pred_errors.calc_transient_increase(drift)
+        pred = [pred_errors.Sur_tsi, pred_errors.Ent_tsi[1:], pred_errors.KLD_tsi, pred_errors.CE_tsi]
+    else:
+        pred = [pred_errors.Sur, pred_errors.Ent[1:], pred_errors.KLD, pred_errors.CE]
+
+    if pred_comb is None:
+        pred_data = pred[pred_index]
+    else:
+        pred_data = np.concatenate([pred[i][None, :] for i in pred_comb], axis=0)
+
+    if roll:
+        pred_data = np.roll(pred_data, roll, axis=0)
+
+    return pred_data
+
 
 def load_pred_errors(story: str, pred_index: int) -> np.ndarray:
     """
