@@ -1,103 +1,77 @@
 # GPredicT
 
-This repository is the codebase for **Prediction Errors Determine Human Event Segmentation Patterns and Recall Performance in Narrative Listening**.
+This repository is the codebase for **Predictions Shape Event-Based Episodic Memory Organization**.
 
-This project aims to study how humans encode narratives into discrete events. Behavioral data is collected from humans marking event boundaries when listening to narrative stimuli. The behavioral data are further compared with different prediction error measures of each narrative, which is derived by analyzing the last hidden layer of GPT-2.
+This project investigates how distinct prediction signals — prediction error and prediction uncertainty — drive human event segmentation and shape memory organization. Participants marked event boundaries while listening to narrative stimuli. GPT-2 XL was applied to the narratives to compute word-by-word measures of prediction state (surprisal, entropy, and Bayesian surprise), which were compared against behavioral segmentation patterns and later memory performance.
+
+---
 
 ## Environment Setup
-
-### Using Conda
 
 Create and activate the conda environment using the provided environment file:
 
 ```bash
-
 conda env create -f requirements.yml
-
 conda activate gpredict
-
 ```
 
-## Constants
+---
 
-A centralized configuration file (`Constants.py`) that contains all project-wide constants, including:
+## Repository Structure
 
-- Story names and identifiers for the five main narratives
-- Data paths for segmentation data
-- Button press analysis paths and configurations
-- Story word counts and other shared parameters
+### Constants
 
-This file ensures consistency across all modules and simplifies path management throughout the project.
+`Constants.py` is a centralized configuration file containing all project-wide constants: story names, data paths, and shared parameters used across all modules.
 
-## ButtonPress
+---
 
-This directory contains scripts and packages for the analysis and visualization of the behavioral segmentation data.
+### ButtonPress
 
-Preprocess of the narrative and behavioral results by aligning the audio and transcript of each story using Forced Aligner.
+Analysis and visualization of behavioral event segmentation data.
 
-It implements statistical analysis of the raw behavioral button press data, including:
+- **`Audio_Word_align/`** — aligns audio and transcripts using the Penn Forced Aligner (p2fa) to produce word-level timestamps
+- **`BP_Word_align/`** — processes raw button press data and aligns event boundaries to word positions
+- **`BRPE/`** — Boundary-Related Prediction Measures analysis; characterizes prediction error measures around participant-marked event boundaries
+- **`graphing/`** — visualization scripts for button press distributions, cross-story comparisons, and LME analyses
 
-- Button press distribution by each story/block
-- Cross-analysis of the button press result by story and block
+All plots are stored in [`ButtonPress/plots`](ButtonPress/plots).
 
--**Button press proportion** analysis across participants
+---
 
--**Button-Related Prediction Error (BRPE)** analysis picturing the prediction error measures around button press
+### Prediction
 
-- Analysis of the words most frequently marked as event boundaries
+Runs GPT-2 XL over each narrative to extract word-by-word probability distributions over the full vocabulary (~50,000 tokens), using a sliding context window of up to 1024 tokens. Output is stored per story for downstream prediction error computation.
 
--**Pressed Words Analysis** (`Pressed_Words/`) for extracting and analyzing the most frequently pressed words across participants and stories
+- `prediction_all.py` — main inference script
+- `preprocess.py` — prepares story text for model input
 
-All plots are stored at [`ButtonPress/plots`](ButtonPress/plots).
+---
 
-## Prediction
+### Prediction Error
 
-Call OpenAI open-sourced GPT-2 model to analyze the prediction errors of each word in the narratives. The analysis is based on the last hidden layer of GPT-2 for each word, by feeding the prior context (with length <= 1024 tokens). Specifically, the extra large version of GPT-2 (GPT2 XL) is used in this project.
+Computes prediction error measures from GPT-2 probability distributions and visualizes their relationship to behavioral event boundaries.
 
-The output will included a csv file that includes the last hidden layer vector (~50,000 in size) of each word (tokenized using `GPT2Tokenizer`).
+`CalcPredMeasures.py` implements three measures:
 
-## Prediction Error
+1. **Surprisal** — negative log probability of the observed word
+2. **Entropy** — Shannon entropy of the predictive distribution
+3. **Bayesian Surprise** — KL divergence between consecutive word distributions
 
-Calculation from the output layer of GPT-2 to the prediction error measures, which can further be compared with the behavioral result.
+---
 
-Four prediction error measures are implemented in the analysis:
+### Semantics
 
-1.**Surprisal** - Negative log probability of the observed word
+Analyses of narrative semantics and their relationship to memory performance.
 
-2.**Entropy** - Uncertainty measure of the probability distribution
-
-3.**Bayesian Surprise** - KL Divergence between consecutive word distributions
-
-4.**Cross Entropy** - Combined entropy and KL divergence measure (later removed)
-
-The core calculation functions are implemented in `CalcPredMeasures.py` with optimized NumPy operations. The visualization of the prediction errors is also implemented in this directory.
-
-## Semantics
-
-Components of the project that are related to processing the semantics of the texts.
-
-**Preliminary** (`Preliminary/`) contains initial exploratory analyses:
-
-- First recall analysis (`first_recall.py`)
-- Lag analysis for memory performance (`lag_analysis.py`)
-- Recency and primacy effects testing (`recency_primacy_test.py`)
-
-**Topic Model** (`topic_model/`) provides topic modeling analysis:
-
-- Core topic modeling implementation (`topic_model.py`)
-- Model optimization and parameter tuning (`model_optimization.py`)
-- Subject event recall analysis (`subject_event_recall.py`)
-- Visualization of topic modeling results (`topic_model_visualization.py`)
-
-**Memory Regression** (`memory_regression/`) includes regression analyses between memory performance and semantic features (prediction error measures):
-
-- Topic-based regression analysis (`topic_regression.py`)
+- **`Preliminary/`** — exploratory memory analyses including lag, recency, and primacy effects
+- **`topic_model/`** — topic-based event segmentation and per-subject recall performance computation
+- **`memory_regression/`** — regression of recall performance on prediction error measures at event boundaries
 
 ---
 
 ## About
 
-The project is developed in Computational Memory Lab at Wesleyan University.
+Developed in the Computational Memory Lab at Wesleyan University.
 
 ### Authors
 
@@ -107,5 +81,5 @@ The project is developed in Computational Memory Lab at Wesleyan University.
 
 ## References
 
-- Kumar, M., Goldstein, A., Michelmann, S., Zacks, J. M., Hasson, U., & Norman, K. A. (2023). Bayesian surprise predicts human event segmentation in story listening. Cognitive science, 47(10), e13343.
-- Heusser, A. C., Fitzpatrick, P. C., & Manning, J. R. (2021). Geometric models reveal behavioural and neural signatures of transforming experiences into memories. Nature Human Behaviour, 1–15.
+- Kumar, M., Goldstein, A., Michelmann, S., Zacks, J. M., Hasson, U., & Norman, K. A. (2023). Bayesian surprise predicts human event segmentation in story listening. *Cognitive Science*, 47(10), e13343.
+- Heusser, A. C., Fitzpatrick, P. C., & Manning, J. R. (2021). Geometric models reveal behavioural and neural signatures of transforming experiences into memories. *Nature Human Behaviour*, 1–15.
