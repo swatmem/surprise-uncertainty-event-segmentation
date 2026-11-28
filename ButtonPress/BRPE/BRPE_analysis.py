@@ -14,6 +14,7 @@ sys.path.append(".")
 from ButtonPress.graphing import * # type: ignore
 from ButtonPress.BP_Word_align.button_press import find_word_of_BP # type: ignore
 from Prediction_Error.visualization import make_subplot
+from Prediction_Error.CalcPredMeasures import TransientSurprise
 from Constants import *
 
 NUM_PRED_MEASURES = 3
@@ -364,14 +365,191 @@ def calc_group_BRPE(
     # else:
     #     all_BRPE -= np.tile(np.mean(all_BRPE[:,:,:,:],axis=3)[:,:,:,np.newaxis],2*window+1)
     
-    tvalue, pvalue = stats.ttest_1samp(all_BRPE,0,axis=0)
+    # Excluded subjects are zero placeholder rows; keep them out of the t-test
+    keep = [i for i, sub_num in enumerate(range(sub_start, sub_end + 1)) if sub_num not in exclude]
+    tvalue, pvalue = stats.ttest_1samp(all_BRPE[keep],0,axis=0)
 
+    sub_BRPE = all_BRPE
     all_BRPE = np.sum(all_BRPE,axis=0)
     all_BRPE /= sub_end - sub_start + 1 - len(exclude)
 
     if not roll and not shift and not by_story:
         np.savetxt(os.path.join(save_path,model_size,"average_BRPE.txt"), all_BRPE)
-    return all_BRPE, pvalue
+    return all_BRPE, pvalue, sub_BRPE
+
+
+def collect_presses(
+    sub_start: int,
+    sub_end: int,
+    exclude: list,
+    timestamp_path: str,
+    data_path: str,
+    pred_path: str,
+    sort: str,
+) -> list[list[tuple[str, np.ndarray]]]:
+    """
+    Collect the word index of every button press for each in-person subject and story, in the prediction error measures' word space.
+
+    Args:
+        sub_start (int): The starting subject number.
+        sub_end (int): The ending subject number.
+        exclude (list): A list of subject numbers to exclude.
+        timestamp_path (str): The path to the timestamp files.
+        data_path (str): The path to the segmentation data.
+        pred_path (str): The path to the prediction error measures of one model size.
+        sort (str): Whether the surprise measures are sorted.
+
+    Returns:
+        list[list[tuple[str, np.ndarray]]]: For each included subject in order, the (story name, pressed word indices) of their 4 stories.
+    """
+    get_trial = get_story_index_func(OFFLINE_EXP_ORDER_PATH, OFFLINE_EXP_INDEX_PATH, exp='offline') # type: ignore
+    get_name = get_name_func(OFFLINE_EXP_INDEX_PATH)
+    order = get_order(OFFLINE_EXP_ORDER_PATH)
+
+    presses = []
+    for sub_num in range(sub_start, sub_end + 1):
+        if sub_num in exclude:
+            continue
+        _, df = load_data(data_path, sub_num, sub_num, exp='offline')[0] # type: ignore
+        sub_presses = []
+        for idx in range(1, 5):
+            story_name = get_name(order[sub_num][idx - 1])
+            _, gender = get_trial(sub_num, story_name)
+            with open(os.path.join(timestamp_path, f"{story_name}_timestamp.pickle"), "rb") as file:
+                audio_ts = pickle.load(file)
+            with open(os.path.join(pred_path, f"{story_name}_{sort}.pickle"), "rb") as file:
+                pred = pickle.load(file)
+            (bp_index,) = np.nonzero(find_word_of_BP(df.loc[df["Trial"] == idx, :], audio_ts[gender], idx, -1))
+            fix = len(audio_ts[gender].wts['word']) - len(pred.Sur)
+            sub_presses.append((story_name, bp_index - fix))
+        presses.append(sub_presses)
+    return presses
+
+
+class _BRPENull:
+    """
+    Fast BRPE for the in-person null test. Reproduces calc_sub_BRPE with ignore=True from pre-collected press indices,
+    so the measures can be rolled without reloading the data.
+    """
+    def __init__(self, presses, pred_path, sort, window, shift) -> None:
+        self.window = window
+        self.shift = shift
+        self.num_subs = len(presses)
+        self.offsets = np.arange(-window, window + 1)
+        self.stories = sorted({story for sub_presses in presses for story, _ in sub_presses})
+        self.data = []
+        for story in self.stories:
+            with open(os.path.join(pred_path, f"{story}_{sort}.pickle"), "rb") as file:
+                pred = pickle.load(file)
+            # pred_measures in calc_BRPE: [Sur, Ent[1:], KLD]; Entropy is one word longer
+            raw = [np.asarray(pred.Sur, float), np.asarray(pred.Ent, float), np.asarray(pred.KLD, float)]
+            num_words = len(raw[0])
+            # calc_BRPE divides by every press of the story, including those skipped near the story edges
+            count = np.zeros(self.num_subs)
+            who, pos = [], []
+            for r, sub_presses in enumerate(presses):
+                for name, bp in sub_presses:
+                    if name != story:
+                        continue
+                    count[r] = len(bp)
+                    for i in bp:
+                        if window < i < num_words - window:
+                            who.append(r)
+                            pos.append(i)
+            self.data.append({"raw": raw, "count": count, "who": np.array(who, dtype=int), "pos": np.array(pos, dtype=int)})
+
+    def rows(self, rolls: list[int] | None = None) -> np.ndarray:
+        """
+        Per-subject BRPE rows, the included subjects' rows of calc_group_BRPE.
+
+        Args:
+            rolls (list[int], optional): Circular shift of each story's raw measures, in the order of self.stories. Defaults to no shift.
+
+        Returns:
+            np.ndarray: A num_subs x num_pred_measures x (2*window+1) array.
+        """
+        out = np.zeros((self.num_subs, NUM_PRED_MEASURES, 2 * self.window + 1))
+        for s, d in enumerate(self.data):
+            roll = 0 if rolls is None else rolls[s]
+            measures = [TransientSurprise(np.roll(pv, roll), self.shift) for pv in d["raw"]]
+            measures[1] = measures[1][1:]
+            heard = d["count"] > 0
+            for j, pv in enumerate(measures):
+                acc = np.zeros((self.num_subs, 2 * self.window + 1))
+                np.add.at(acc, d["who"], pv[d["pos"][:, None] + self.offsets] - np.mean(pv))
+                out[heard, j] += acc[heard] / d["count"][heard, None]
+        # calc_sub_BRPE averages over each subject's 4 stories
+        return out / 4
+
+    def __call__(self, args: tuple[int, int]) -> np.ndarray:
+        seed, n = args
+        rng = np.random.default_rng(seed)
+        draws = np.zeros((n, NUM_PRED_MEASURES, 2 * self.window + 1))
+        for i in range(n):
+            # One offset per story, shared by all subjects who heard it; at least window words from zero
+            rolls = [int(rng.integers(self.window, len(d["raw"][0]) - self.window)) for d in self.data]
+            draws[i] = self.rows(rolls=rolls).mean(axis=0)
+        return draws
+
+
+def calc_group_BRPE_null(
+    presses: list[list[tuple[str, np.ndarray]]],
+    pred_path: str,
+    sort: str,
+    window: int = 50,
+    shift: float = 0.03,
+    n_perm: int = 10000,
+    max_workers: int = 8,
+    seed: int = 0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Calculate the observed in-person subject BRPE and a random null distribution of the group mean (ignore=True).
+    Each null draw circularly shifts every story's raw measures by one random offset shared by all subjects who heard it.
+
+    Args:
+        presses (list[list[tuple[str, np.ndarray]]]): Pressed word indices from collect_presses.
+        pred_path (str): The path to the prediction error measures of one model size.
+        sort (str): Whether the surprise measures are sorted.
+        window (int, optional): The size of the window in samples. Defaults to 50.
+        shift (float, optional): The transient increase shift. Defaults to 0.03.
+        n_perm (int, optional): Number of null draws. Defaults to 10000.
+        max_workers (int, optional): Number of worker processes. Defaults to 8.
+        seed (int, optional): Base random seed. Defaults to 0.
+
+    Returns:
+        tuple[np.ndarray, np.ndarray]: The observed num_subs x num_pred_measures x (2*window+1) subject BRPE and the
+            n_perm x num_pred_measures x (2*window+1) null distribution of the group mean.
+    """
+    helper = _BRPENull(presses, pred_path, sort, window, shift)
+    observed = helper.rows()
+
+    chunks = [(seed + c, len(a)) for c, a in enumerate(np.array_split(np.arange(n_perm), max_workers * 4))]
+    with cf.ProcessPoolExecutor(max_workers=max_workers) as executor:
+        null = np.concatenate(list(executor.map(helper, chunks)))
+
+    return observed, null
+
+
+def maxstat_pvalue(observed: np.ndarray, null: np.ndarray, standardize: bool = False) -> np.ndarray:
+    """
+    Family-wise error corrected p-values: each position's |BRPE| is compared with the largest |BRPE| over all positions
+    in each null draw, separately for each measure.
+
+    Args:
+        observed (np.ndarray): A num_pred_measures x (2*window+1) group mean BRPE.
+        null (np.ndarray): An n_perm x num_pred_measures x (2*window+1) null distribution.
+        standardize (bool, optional): Center and scale each position by the null mean and SD first, for nulls that are
+            not centered on zero (e.g. the sentence null). Defaults to False.
+
+    Returns:
+        np.ndarray: A num_pred_measures x (2*window+1) array of p-values.
+    """
+    if standardize:
+        mu, sd = null.mean(axis=0), null.std(axis=0)
+        observed, null = (observed - mu) / sd, (null - mu) / sd
+    max_null = np.abs(null).max(axis=2)
+    exceed = (max_null[:, :, None] >= np.abs(observed)[None]).sum(axis=0)
+    return (1 + exceed) / (1 + null.shape[0])
 
 
 def _fill(ax, x, pvalue):
@@ -408,7 +586,7 @@ def main(data_path: str, *args, **kwargs):
     start_msg(sub_start, sub_end, exclude, model_size, sort, window, roll, tsi_shift, ignore, by_story,significance)
     time.sleep(4)
     
-    BRPE, pvalue = calc_group_BRPE(
+    BRPE, pvalue, sub_BRPE = calc_group_BRPE(
         sub_start,
         sub_end,
         exclude,

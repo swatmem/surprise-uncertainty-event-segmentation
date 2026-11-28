@@ -12,7 +12,7 @@ from scipy import stats # type: ignore
 sys.path.append('.')
 from Semantics.topic_model.model_optimization import get_word_tokens_for_sentence
 from Semantics.topic_model.subject_event_recall import calc_mean_recall_perf
-from Constants import ALL_STORIES, PEMs, TOPIC_MODEL_PATH, PRED_ERR_RESULTS_PATH, MODEL_SIZE, MODEL_SORT
+from Constants import ALL_STORIES, PEMs, TOPIC_MODEL_PATH, PRED_ERR_RESULTS_PATH, MODEL_SIZE, MODEL_SORT, TIMESTAMP_PATH
 
 def _prep_pred_errors(pred_errors, pred_index: int, drift: float = 0.03, pred_comb: list[int] | None = None, roll: int = 0) -> np.ndarray:
     if drift:
@@ -134,15 +134,27 @@ def extract_boundary_pem(bound_indices: np.ndarray, pem: np.ndarray, story_name:
         metric (Callable): A function to compute the metric on the PEM values for each boundary.
     Returns:
         np.ndarray: An array of computed metric values for each boundary.
+
+    Note on alignment:
+        token_map.json stores token spans in REFERENCE space (the audio-timestamp
+        word list), while `pem` is in MEASURE space, which is shorter by
+        `fix = len(ref_words) - len(pem)` because the first `fix` reference
+        tokens have no prediction measures. The spans are therefore shifted by
+        `fix` before slicing. Without this, every sentence window is offset and
+        the extracted values come from the wrong tokens.
     """
     bound_pems = np.zeros(len(bound_indices))
-        
+
     sent2token = get_word_tokens_for_sentence(story_name)
+
+    with open(os.path.join(TIMESTAMP_PATH, f'{story_name}_timestamp.pickle'), 'rb') as f:
+        ref_words = list(pickle.load(f)[0].wts['word'])
+    fix = len(ref_words) - len(pem)
 
     for j, bound in enumerate(bound_indices):
         start, end = sent2token(bound)
-        bound_pems[j] = metric(pem[start:end])
-    
+        bound_pems[j] = metric(pem[max(0, start - fix):max(0, end - fix)])
+
     return bound_pems
 
 def prep_story_recall_reg(pem_index: int, mode: str, pem_metric: str = 'max') -> tuple[list[np.ndarray], list[np.ndarray]]:

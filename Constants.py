@@ -26,6 +26,8 @@ OFFLINE_BPP_PATH = "ButtonPress/plots/ButtonPressProportion"
 ONLINE_BPP_PATH = "ButtonPress/plots/Online/ButtonPressProportion"
 PLOT_PATH = "ButtonPress/plots"
 ONLINE_PLOT_PATH = "ButtonPress/plots/Online"
+TOKEN_MEASURES_PATH = "revision/token_measures"
+PRESSED_WORDS_PATH = "ButtonPress/Pressed_Words"
 STORY_WORD_COUNTS = {
     "Desirees_Baby": 2154,
     "Rose_of_the_Evening": 2684,
@@ -78,6 +80,10 @@ ONLINE_FR_EXCLUDE = json.load(open('Experiment/Online_free_recall/exclude_partic
 # Prediction Error
 PRED_RESULTS_PATH = "Prediction/results"
 PRED_ERR_RESULTS_PATH = "Prediction_Error/PredMeasureResults"
+# Measures with the token alignment fixed (each word scored under the distribution that predicts it);
+# the pickles in PRED_ERR_RESULTS_PATH are one to two words stale. Used by the revision/ analyses.
+PRED_ERR_ALIGNED_RESULTS_PATH = "Prediction_Error/PredMeasureResults_aligned"
+TSI_DRIFT = 0.1  # transient-increase drift for the revision/ analyses (the original figures used 0.03)
 MODEL_SIZE = "gpt2-xl"
 MODEL_SORT = "unsorted"
 PEMs = ["Surprisal", "Entropy", "Bayesian Surprise"]

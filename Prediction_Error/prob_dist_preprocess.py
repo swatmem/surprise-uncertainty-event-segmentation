@@ -4,6 +4,7 @@ import matplotlib.pyplot as plt
 from tqdm import tqdm
 import pickle
 import os,sys, pdb, time
+from pathlib import Path
 import concurrent.futures as cf
 import torch
 from transformers import GPT2Tokenizer
@@ -68,6 +69,7 @@ def load_preprocessed_result(story_name: str, result_path: str, timestamp_path: 
         new_word (list): List of words.
         new_pv (numpy.ndarray): Array of probabilities.
     """
+    chpt_path = Path('Prediction_Error') / '_tmp' / 'chpt.pickle'
     if not test:
         word, pv = load_result(result_path)
 
@@ -75,10 +77,11 @@ def load_preprocessed_result(story_name: str, result_path: str, timestamp_path: 
         with open(timestamp_path,'rb') as file:
             [timestamp, _] = pickle.load(file)
 
-        with open('Prediction_Error\_tmp\chpt.pickle','wb') as file:
+        chpt_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(chpt_path,'wb') as file:
             pickle.dump([word,pv,timestamp],file)
     else:
-        with open('Prediction_Error\_tmp\chpt.pickle','rb') as file:
+        with open(chpt_path,'rb') as file:
             [word,pv,timestamp] = pickle.load(file)
 
     # Account for alignment with lack of first word in gpt2 analysis
@@ -105,14 +108,29 @@ def load_preprocessed_result(story_name: str, result_path: str, timestamp_path: 
             # new_pv[index] = pv[ii]
             group_len = len(group)
 
+            # Resync for orphan tokens: the prediction stream (word/pv from
+            # prediction_all.py) can contain a stray token -- e.g. a bare space
+            # from a double space in the source text -- that has no corresponding
+            # group in timestamp.match. If word[ii] is pure whitespace and does
+            # not match this group's first sub-token, skip it (advance ii) without
+            # consuming a group, so the cursor stays aligned. Guarded to
+            # whitespace-only so a genuine misalignment still surfaces rather than
+            # being silently masked. (Fixes the Scenario_49 -1 drift at "car. That's".)
+            while (ii < len(word)
+                   and word[ii].strip() == ""
+                   and group[0].strip() != ""):
+                ii += 1
+
             new_word.append(group[0])
 
             if group_len > 1:
-                size = 0
-                for i in range(group_len):
-                    new_pv[index] += pv[ii+i] * len(group[i].replace(' ',''))
-                    size += len(group[i].replace(' ',''))
-                new_pv[index] /= size
+                # Entropy / Bayesian surprise are read from the distribution AT the
+                # word's final sub-token (pv[ii + group_len - 1]), NOT a length-
+                # weighted average of the within-word sub-token distributions.
+                # This stays within the word's own tokens (no look-ahead into the
+                # next word) and needs no end-of-story guard. Surprisal of the word
+                # still uses its first sub-token (via word[ii]).
+                new_pv[index] = pv[ii + group_len - 1]
             else:
                 new_pv[index] = pv[ii]
 
@@ -134,7 +152,7 @@ def main(target_story: str = None, test: bool = False):
     timestamp_folder = TIMESTAMP_PATH
     save_folder = PRED_ERR_RESULTS_PATH
     override = True
-    sort = True
+    sort = False
     model_size = MODEL_SIZE
 
     if test: print(f'Test mode with {model_size}')

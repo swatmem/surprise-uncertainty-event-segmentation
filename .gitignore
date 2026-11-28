@@ -87,3 +87,4 @@ Prediction/Embeddings/trajectory
 Semantics/recall_embeddings
 
 nohup.out
+revision/pieman_comparison/.collected.pkl

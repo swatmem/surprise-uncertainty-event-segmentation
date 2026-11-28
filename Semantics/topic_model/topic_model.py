@@ -57,6 +57,8 @@ def parse_sentences(text: str, end_char: list[str] = END_CHAR) -> list[str]:
         if any(char in word for char in end_char):
             sentences.append(' '.join(tmp))
             tmp = []
+    if tmp:  # text after the last ending character is a final sentence, not dropped
+        sentences.append(' '.join(tmp))
     return sentences
 
 def parse_sentence_tokens(story: str, end_char: list[str] = END_CHAR, save: str | None = None) -> tuple[list[str], list[tuple[int, int]]]:
@@ -92,8 +94,9 @@ def parse_sentence_tokens(story: str, end_char: list[str] = END_CHAR, save: str 
             i = j
     
     if save:
-        json.dump(token_map, open(os.path.join(TOPIC_MODEL_PATH, save, 'token_map.json'), 'w'))
-    
+        json.dump(token_map, open(os.path.join(TOPIC_MODEL_PATH, save, 'token_map.json'), 'w'), indent=2)
+        json.dump(sentences, open(os.path.join(TOPIC_MODEL_PATH, save, 'bound_sentences.json'), 'w'), indent=2)
+
     return sentences, token_map
 
 def _save_story_token_map(stories: list[str]):

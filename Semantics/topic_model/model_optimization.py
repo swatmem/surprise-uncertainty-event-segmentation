@@ -11,7 +11,7 @@ sys.path.append('.')
 from brainiak.eventseg import event
 from ButtonPress.BP_Word_align.event_boundary_extraction import extract_event_boundaries
 from Semantics.topic_model.topic_model import get_all_values_from_dict
-from Constants import TOPIC_MODEL_PATH, ALL_STORIES
+from Constants import TOPIC_MODEL_PATH, ALL_STORIES, STORY_WINDOW
 
 k_trial_upper = 50 
 EVENT_RANGE = np.arange(2, k_trial_upper+1)
@@ -96,33 +96,26 @@ def reduce_model(m: np.ndarray, ev: event.EventSegment) -> np.ndarray:
     reduced_model = np.array([m[wi, :].mean(axis=0) for wi in weight.T])
     return reduced_model
 
-def reduce_arbitrary_model(m: np.ndarray, boundaries: np.ndarray) -> np.ndarray:
+def reduce_arbitrary_model(m: np.ndarray, boundaries: np.ndarray, offset: int = STORY_WINDOW // 2) -> np.ndarray:
     """
-    Reduces an model by averaging rows within arbitrary boundary indices.
-    
+    Reduces a sliding-window story model to one row per event by averaging the windows of each event.
+
+    Event k spans sentences [starts[k], starts[k+1]), where starts = [0] + sorted(boundaries); the last event runs
+    to the end of the story. Row r of the story model is the window covering sentences r-STORY_WINDOW+1 .. r (see
+    topic_model.parse_window), so each event averages rows shifted by `offset`, i.e. the windows centred on the
+    event's own sentences.
+
     Args:
-        m (np.ndarray): The input model matrix to be reduced.
-        boundaries (np.ndarray): An array of boundary indices that define the segments 
-                                within the model matrix to be averaged.
-                                
+        m (np.ndarray): The sliding-window story model (len(sentences) + STORY_WINDOW - 1 rows).
+        boundaries (np.ndarray): Sentence indices where events 1..K-1 begin (sentence 0 excluded).
+        offset (int, optional): Row shift from a sentence to the window centred on it. Defaults to STORY_WINDOW // 2.
+
     Returns:
-        np.ndarray: The reduced model matrix where each segment defined by the boundaries 
-                    is averaged.
+        np.ndarray: The reduced model, one averaged row per event.
     """
-    ind = 1
-    mask = np.zeros((m.shape[0], len(boundaries)+1))
-    
-    for r in range(mask.shape[0]):
-        if ind >= len(boundaries):
-            mask[r, -1] = 1
-            continue
-        if r > boundaries[ind]:
-            ind += 1
-        mask[r, ind-1] = 1
-    
-    mask = mask.astype(bool)
-    reduced_model = np.array([m[wi, :].mean(axis=0) for wi in mask.T])
-    return reduced_model
+    starts = [0] + sorted(int(b) for b in boundaries)
+    ends = starts[1:] + [m.shape[0] - offset]
+    return np.array([m[s + offset:e + offset].mean(axis=0) for s, e in zip(starts, ends)])
         
 
 def get_event_times(ev: event.EventSegment) -> list[tuple[int, int]]:

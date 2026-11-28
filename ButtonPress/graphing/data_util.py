@@ -216,7 +216,7 @@ def _load_data_online(path: str, stories: list[str], exclude: dict[str, list] = 
                     print(f'Warning: No responses for {file[:-4]}')
                     continue
 
-                for t in sub_result_csv['keyPress_Experiment'].item()[1:-2].split(','):
+                for t in sub_result_csv['keyPress_Experiment'].item()[1:-1].split(','):
                     rsp.append(float(t))
                 if len(rsp) <= 4:
                     print(f'Warning: Too few responses({len(rsp)}) for {file[:-4]}')
@@ -251,9 +251,33 @@ def _load_data_online(path: str, stories: list[str], exclude: dict[str, list] = 
     return data
 
 
+def get_played_order(sub_num: int) -> list[tuple[str, int]] | None:
+    """
+    Read the stories an in-person subject actually heard, from the experiment's own record (<id>_exp_audio.csv).
+
+    Args:
+        sub_num (int): The in-person subject number.
+
+    Returns:
+        list[tuple[str, int]] | None: (story name, gender) for trials 1-4 in played order, 0 is Male and 1 is Female.
+            None if the subject has no exp_audio file.
+    """
+    path = os.path.join(OFFLINE_SEG_DATA_PATH, f'sub-{sub_num:03}', f'{sub_num:03}_exp_audio.csv')
+    if not os.path.exists(path):
+        return None
+    played = []
+    for story_path in pd.read_csv(path)['Story_Path']:
+        voice, file = story_path.split('/')[-2:]
+        played.append((file[:-len('.wav')], int(voice == 'Female')))
+    return played
+
+
 def get_order(*args) -> np.ndarray:
     """
     Read a random seed file with the order of stories for each participant.
+
+    For the in-person order file, each subject's row is replaced by the order they actually heard (get_played_order),
+    since a session did not always follow the random seed file (sub-004 heard its 1st and 3rd stories swapped).
 
     Args:
         path (str, optional): The path to the random seed order file.
@@ -263,7 +287,14 @@ def get_order(*args) -> np.ndarray:
     """
     if len(args) == 0: path = OFFLINE_EXP_ORDER_PATH
     else: path = args[0]
-    return np.array(pd.read_csv(path,header=None,delimiter=' '))
+    order = np.array(pd.read_csv(path,header=None,delimiter=' '))
+    if os.path.abspath(path) == os.path.abspath(OFFLINE_EXP_ORDER_PATH):
+        to_index = get_index_func(OFFLINE_EXP_INDEX_PATH)
+        for sub_num in range(order.shape[0]):
+            played = get_played_order(sub_num)
+            if played is not None:
+                order[sub_num] = [to_index(story) for story, _ in played]
+    return order
 
 
 def get_name_func(*args) -> Callable[[int],str]:
@@ -324,13 +355,16 @@ def get_story_index_func(order_path: str, index_path: str, exp: str) -> Callable
                 0 correspond to male and 1 correspond to female
                 if not found, return (-1,-1)
             """
+            played = get_played_order(idx)
+            if played is not None:
+                for i, (name, gender) in enumerate(played):
+                    if name == story_name:
+                        return (i+1, gender)
+                return (-1,-1)
             sub_order = order[idx]
-            spec = [4, 32]
-            fix = 0
-            if idx in spec: fix = 1
             for i in range(sub_order.shape[0]):
                 if get_name(sub_order[i]) == story_name:
-                    return (i+1, (i+idx+fix)%2)
+                    return (i+1, (i+idx)%2)
             return (-1,-1)
     elif exp == 'online':
         order = get_order(order_path)

@@ -14,6 +14,7 @@ sys.path.append(".")
 from ButtonPress.graphing import *  # type: ignore
 from ButtonPress.BP_Word_align.button_press import find_word_of_BP  # type: ignore
 from Prediction_Error.visualization import make_subplot
+from Prediction_Error.CalcPredMeasures import TransientSurprise
 from ButtonPress.BRPE.BRPE_analysis import *
 from Constants import *
 
@@ -303,6 +304,178 @@ def calc_group_BRPE_online(
     
 
     return all_BRPE, pvalue
+
+
+def collect_presses_online(
+    stories: list[str],
+    exclude: dict[str, list[str]],
+    timestamp_path: str,
+    data_path: str,
+    pred_path: str,
+    sort: str,
+) -> dict[str, list[np.ndarray]]:
+    """
+    Collect the word index of every button press for each online participant, in the prediction error measures' word space.
+
+    Args:
+        stories (list[str]): List of story names.
+        exclude (dict[str, list[str]]): Participant ids to exclude, by story.
+        timestamp_path (str): Path to the timestamp files.
+        data_path (str): Path to the online segmentation data.
+        pred_path (str): Path to the prediction error measures of one model size.
+        sort (str): Sorting method of the prediction error measures.
+
+    Returns:
+        dict[str, list[np.ndarray]]: For each story, one array of pressed word indices per participant, in load order
+            (the same order as the rows of calc_group_BRPE_online).
+    """
+    get_trial = get_story_index_func(ONLINE_EXP_ORDER_PATH, ONLINE_EXP_INDEX_PATH, exp="online")  # type: ignore
+    presses = {}
+    for story in stories:
+        story_data = load_data(data_path, [story], exclude=exclude, exp="online", override=True)  # type: ignore
+        with open(os.path.join(timestamp_path, f"{story}_timestamp.pickle"), "rb") as file:
+            audio_ts = pickle.load(file)
+        with open(os.path.join(pred_path, f"{story}_{sort}.pickle"), "rb") as file:
+            pred = pickle.load(file)
+        presses[story] = []
+        for sub_num, data in story_data:
+            trial, gender = get_trial(sub_num, story)
+            (bp_index,) = np.nonzero(find_word_of_BP(data, audio_ts[gender], trial, -1))
+            fix = len(audio_ts[gender].wts["word"]) - len(pred.Sur)
+            presses[story].append(bp_index - fix)
+    return presses
+
+
+class _BRPENullOnline:
+    """
+    Fast BRPE for the online null tests. Reproduces calc_BRPE with ignore=True from pre-collected press indices,
+    so the measures can be rolled or the presses resampled without reloading the data.
+    """
+    def __init__(self, stories, presses, pred_path, sort, window, shift, num_subs, sentence_final=None) -> None:
+        self.stories = stories
+        self.window = window
+        self.shift = shift
+        self.num_subs = num_subs
+        self.offsets = np.arange(-window, window + 1)
+        self.data = []
+        for story in stories:
+            with open(os.path.join(pred_path, f"{story}_{sort}.pickle"), "rb") as file:
+                pred = pickle.load(file)
+            # pred_measures in calc_BRPE: [Sur, Ent[1:], KLD]; Entropy is one word longer
+            raw = [np.asarray(pred.Sur, float), np.asarray(pred.Ent, float), np.asarray(pred.KLD, float)]
+            num_words = len(raw[0])
+            valid = np.zeros(num_words, dtype=bool)
+            valid[window + 1 : num_words - window] = True
+            rows = presses[story]
+            # calc_BRPE divides by every press, including those skipped near the story edges
+            count = np.array([len(bp) for bp in rows], float)
+            who = np.concatenate([np.full(len(bp), r) for r, bp in enumerate(rows)]).astype(int)
+            pos = np.concatenate(rows).astype(int)
+            keep = (pos >= 0) & (pos < num_words)
+            keep[keep] = valid[pos[keep]]
+            story_data = {"raw": raw, "count": count, "who": who[keep], "pos": pos[keep]}
+            if sentence_final is not None:
+                final = np.asarray(sentence_final[story], dtype=bool)
+                story_data["final"] = final[story_data["pos"]]
+                story_data["pools"] = (np.flatnonzero(valid & ~final), np.flatnonzero(valid & final))
+            self.data.append(story_data)
+
+    def _measures(self, raw: list[np.ndarray], roll: int) -> list[np.ndarray]:
+        measures = [TransientSurprise(np.roll(pv, roll), self.shift) for pv in raw]
+        measures[1] = measures[1][1:]
+        return measures
+
+    def rows(self, rolls: list[int] | None = None, rng: np.random.Generator | None = None) -> np.ndarray:
+        """
+        Per-participant BRPE rows, shaped like the reshaped all_BRPE of calc_group_BRPE_online.
+
+        Args:
+            rolls (list[int], optional): Circular shift of each story's raw measures. Defaults to no shift.
+            rng (np.random.Generator, optional): If given, each press is moved to a random valid word of the same story
+                with the same sentence-final status. Defaults to the real presses.
+
+        Returns:
+            np.ndarray: A (num_stories*num_subs) x num_pred_measures x (2*window+1) array.
+        """
+        out = np.zeros((len(self.stories), self.num_subs, NUM_PRED_MEASURES, 2 * self.window + 1))
+        for s, d in enumerate(self.data):
+            measures = self._measures(d["raw"], 0 if rolls is None else rolls[s])
+            pos = d["pos"]
+            if rng is not None:
+                pos = np.where(d["final"], rng.choice(d["pools"][1], len(pos)), rng.choice(d["pools"][0], len(pos)))
+            for j, pv in enumerate(measures):
+                acc = np.zeros((len(d["count"]), 2 * self.window + 1))
+                np.add.at(acc, d["who"], pv[pos[:, None] + self.offsets] - np.mean(pv))
+                with np.errstate(invalid="ignore", divide="ignore"):
+                    out[s, : len(d["count"]), j] = acc / d["count"][:, None]
+        out[np.isnan(out)] = 0
+        return out.reshape(-1, NUM_PRED_MEASURES, 2 * self.window + 1)
+
+    def __call__(self, args: tuple[str, int, int]) -> np.ndarray:
+        null_type, seed, n = args
+        rng = np.random.default_rng(seed)
+        draws = np.zeros((n, NUM_PRED_MEASURES, 2 * self.window + 1))
+        for i in range(n):
+            if null_type == "roll":
+                # One offset per story, shared by all its participants; at least window words from zero
+                rolls = [int(rng.integers(self.window, len(d["raw"][0]) - self.window)) for d in self.data]
+                draws[i] = self.rows(rolls=rolls).mean(axis=0)
+            else:
+                draws[i] = self.rows(rng=rng).mean(axis=0)
+        return draws
+
+
+def calc_group_BRPE_null_online(
+    stories: list[str],
+    presses: dict[str, list[np.ndarray]],
+    num_subs: int,
+    pred_path: str,
+    sort: str,
+    window: int = 50,
+    shift: float = 0.03,
+    null_type: str = "roll",
+    sentence_final: dict[str, np.ndarray] | None = None,
+    n_perm: int = 10000,
+    max_workers: int = 8,
+    seed: int = 0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Calculate the observed group BRPE and a null distribution of it for the online experiment (ignore=True).
+
+    Args:
+        stories (list[str]): List of story names.
+        presses (dict[str, list[np.ndarray]]): Pressed word indices from collect_presses_online.
+        num_subs (int): Number of participant rows per story.
+        pred_path (str): Path to the prediction error measures of one model size.
+        sort (str): Sorting method of the prediction error measures.
+        window (int, optional): Window size. Defaults to 50.
+        shift (float, optional): Transient increase shift. Defaults to 0.03.
+        null_type (str, optional): "roll" circularly shifts each story's measures by one random offset shared by all
+            its participants; "sentence" moves each press to a random word with the same sentence-final status.
+            Defaults to "roll".
+        sentence_final (dict[str, np.ndarray], optional): Per story, a boolean array over words marking sentence-final
+            words. Required for null_type="sentence".
+        n_perm (int, optional): Number of null draws. Defaults to 10000.
+        max_workers (int, optional): Number of worker processes. Defaults to 8.
+        seed (int, optional): Base random seed. Defaults to 0.
+
+    Returns:
+        tuple[np.ndarray, np.ndarray]: The observed per-participant BRPE rows and the n_perm x num_pred_measures x
+            (2*window+1) null distribution of the group mean.
+    """
+    if null_type not in ("roll", "sentence"):
+        raise ValueError("Invalid null type.")
+    if null_type == "sentence" and sentence_final is None:
+        raise ValueError("sentence_final is required for the sentence null.")
+
+    helper = _BRPENullOnline(stories, presses, pred_path, sort, window, shift, num_subs, sentence_final)
+    observed = helper.rows()
+
+    chunks = [(null_type, seed + c, len(a)) for c, a in enumerate(np.array_split(np.arange(n_perm), max_workers * 4))]
+    with cf.ProcessPoolExecutor(max_workers=max_workers) as executor:
+        null = np.concatenate(list(executor.map(helper, chunks)))
+
+    return observed, null
 
 
 def main_online(data_path: str, *args, **kwargs):
