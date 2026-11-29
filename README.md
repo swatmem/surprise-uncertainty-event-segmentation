@@ -8,12 +8,19 @@ This project investigates how distinct prediction signals — prediction error a
 
 ## Environment Setup
 
-Create and activate the conda environment using the provided environment file:
+The environment is managed with [uv](https://docs.astral.sh/uv/). From the repository root, install the pinned dependencies from `uv.lock` (Python 3.11) into `.venv`:
 
 ```bash
-conda env create -f requirements.yml
-conda activate gpredict
+uv sync
 ```
+
+Then run scripts from the repository root with `uv run`:
+
+```bash
+uv run python path/to/script.py
+```
+
+On Linux, PyTorch is installed from the CUDA 12.6 wheel index; on macOS it comes from PyPI with MPS support.
 
 ---
 
