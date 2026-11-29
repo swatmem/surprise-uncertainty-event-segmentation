@@ -24,6 +24,12 @@ On Linux, PyTorch is installed from the CUDA 12.6 wheel index; on macOS it comes
 
 ---
 
+## Data Availability
+
+Participant data and derived outputs (figures, result tables, prediction measure files) are not included in this repository; see the Transparency and Openness section of the paper. Before running the analyses, set `SEG_DATA_PATH` and `ONLINE_FR_DATA_PATH` in `Constants.py` to the location of the data.
+
+---
+
 ## Repository Structure
 
 ### Constants
@@ -37,11 +43,11 @@ On Linux, PyTorch is installed from the CUDA 12.6 wheel index; on macOS it comes
 Analysis and visualization of behavioral event segmentation data.
 
 - **`Audio_Word_align/`** — aligns audio and transcripts using the Penn Forced Aligner (p2fa) to produce word-level timestamps
-- **`BP_Word_align/`** — processes raw button press data and aligns event boundaries to word positions
-- **`BRPE/`** — Boundary-Related Prediction Measures analysis; characterizes prediction error measures around participant-marked event boundaries
+- **`BP_Word_align/`** — processes raw button press data and aligns event boundaries to word positions; includes peak-based boundary detection and pause detection
+- **`BRPE/`** — Boundary-Related Prediction Measures analysis; characterizes prediction error measures around participant-marked event boundaries, with story-level null tests
 - **`graphing/`** — visualization scripts for button press distributions, cross-story comparisons, and LME analyses
 
-All plots are stored in [`ButtonPress/plots`](ButtonPress/plots).
+Scripts save their plots to `ButtonPress/plots`.
 
 ---
 
@@ -73,6 +79,16 @@ Analyses of narrative semantics and their relationship to memory performance.
 - **`Preliminary/`** — exploratory memory analyses including lag, recency, and primacy effects
 - **`topic_model/`** — topic-based event segmentation and per-subject recall performance computation
 - **`memory_regression/`** — regression of recall performance on prediction error measures at event boundaries
+
+---
+
+### Revision
+
+Additional analyses that test the robustness and extend the main findings, using the token-aligned prediction measures. One subfolder per analysis:
+
+- **Segmentation:** BRPE null tests, pause control, Kumar et al. (2023) regression replication, HMM vs human boundaries, and boundary property analyses
+- **Memory:** principal components of boundary measures and their relation to event recall, Figure 7 lag analysis variants, and serial position
+- **Pieman comparison:** requires the Pieman data (not included)
 
 ---
 
